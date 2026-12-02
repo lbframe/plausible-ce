@@ -16,9 +16,10 @@ env:
 
 jobs:
   build:
-    name: "Build and test (${{ matrix.mix_env }}, ${{ matrix.postgres_image }})"
-    runs-on: ubuntu-latest
+    name: "CE tests (partition ${{ matrix.mix_test_partition }})"
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         mix_env: ["ce_test"]
         postgres_image: ["postgres:18"]
@@ -86,18 +87,18 @@ jobs:
       - name: Check if tracker and verifier are built already
         run: |
           if [ -f priv/tracker/js/plausible-web.js ] && [ -f priv/tracker/installation_support/verifier.js ]; then
-            echo "HAS_BUILT_TRACKER=true" >> $GITHUB_ENV
+            echo "HAS_BUILT_TRACKER=true" >> "$GITHUB_ENV"
           else
-            echo "HAS_BUILT_TRACKER=false" >> $GITHUB_ENV
+            echo "HAS_BUILT_TRACKER=false" >> "$GITHUB_ENV"
           fi
       - run: npm install --prefix ./tracker
         if: steps.changes.outputs.tracker == 'true' || env.HAS_BUILT_TRACKER == 'false'
       - run: npm run deploy --prefix ./tracker
         if: steps.changes.outputs.tracker == 'true' || env.HAS_BUILT_TRACKER == 'false'
 
-      - run: mix deps.get --only $MIX_ENV
+      - run: mix deps.get --only "$MIX_ENV"
       - run: mix compile --warnings-as-errors --all-warnings
-      - run: mix do ecto.create, ecto.migrate
+      - run: mix 'do' ecto.create, ecto.migrate
       - run: mix run -e "Tzdata.ReleaseUpdater.poll_for_update"
 
       - run: mix test --include slow --include migrations --max-failures 1 --warnings-as-errors --partitions 6
@@ -191,11 +192,11 @@ jobs:
 
       - run: npm install --prefix ./tracker
       - run: npm run deploy --prefix ./tracker
-      - run: mix deps.get --only $MIX_ENV
+      - run: mix deps.get --only "$MIX_ENV"
       - run: mix compile --warnings-as-errors --all-warnings
       - run: npm install --prefix ./assets
       - run: mix assets.deploy
-      - run: mix do ecto.create, ecto.migrate
+      - run: mix 'do' ecto.create, ecto.migrate
       - run: mix download_country_database
       - run: mix run -e "Tzdata.ReleaseUpdater.poll_for_update"
 

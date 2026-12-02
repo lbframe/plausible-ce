@@ -63,19 +63,11 @@ defmodule LbframeWeb.SitesController do
 
   def put_goal(conn, params) do
     site_action(conn, params, fn site ->
-      case params["goal_type"] do
-        type when type in ["event", "page"] ->
-          attrs = Map.take(params, ~w(goal_type event_name page_path display_name custom_props))
+      with {:ok, goal} <- SitesAPI.put_goal(site, params) do
+        response =
+          goal |> goal_json() |> Map.delete(:custom_props) |> Map.put(:domain, site.domain)
 
-          with {:ok, goal} <- Goals.find_or_create(site, attrs) do
-            response =
-              goal |> goal_json() |> Map.delete(:custom_props) |> Map.put(:domain, site.domain)
-
-            {:ok, response}
-          end
-
-        _ ->
-          {:error, :invalid_goal_type}
+        {:ok, response}
       end
     end)
   end

@@ -3,14 +3,16 @@ defmodule Lbframe.SitesAPI do
 
   import Ecto.Query
 
-  alias Plausible.{Repo, Site, Sites, Teams}
+  alias Ecto.Changeset
+  alias Plausible.{Auth, Goal, Goals, Repo, Site, Sites, Teams}
   alias Plausible.Teams.Memberships
   alias PlausibleWeb.Tracker
 
   @key_roles [:owner, :admin, :editor, :billing]
   @write_roles [:owner, :admin, :editor]
   @tracker_fields ~w(installation_type track_404_pages hash_based_routing outbound_links
-                     file_downloads revenue_tracking tagged_events form_submissions pageview_props)
+                     file_downloads revenue_tracking tagged_events form_submissions pageview_props)a
+  @tracker_params Enum.map(@tracker_fields, &Atom.to_string/1)
 
   def can_create_key?(_user, nil), do: true
 
@@ -22,17 +24,29 @@ defmodule Lbframe.SitesAPI do
   end
 
   def create_key(user, nil, name, key, persist) do
-    case Teams.get_or_create(user) do
-      {:ok, team} -> create_key(user, team, name, key, persist)
-      {:error, _} -> {:error, :permission_denied}
-    end
+    Repo.transact(fn ->
+      case Teams.get_or_create(user) do
+        {:ok, team} -> create_key(user, team, name, key, persist)
+        {:error, _} -> {:error, :permission_denied}
+      end
+    end)
   end
 
   def create_key(user, team, name, key, persist) do
-    if can_create_key?(user, team) do
-      persist.(user, team, name, key)
-    else
-      {:error, :permission_denied}
+    cond do
+      not can_create_key?(user, team) ->
+        {:error, :permission_denied}
+
+      is_nil(key) or (is_binary(key) and byte_size(key) >= 6) ->
+        persist.(user, team, name, key)
+
+      true ->
+        changeset =
+          %Auth.ApiKey{type: "sites_api"}
+          |> Auth.ApiKey.changeset(team, %{name: name, user_id: user.id})
+          |> Changeset.add_error(:key, "Use the generated key")
+
+        {:error, %{changeset | action: :insert}}
     end
   end
 
@@ -104,6 +118,52 @@ defmodule Lbframe.SitesAPI do
     end)
   end
 
+  def put_goal(site, %{"goal_type" => "event", "event_name" => name} = params)
+      when is_binary(name),
+      do: put_goal(site, params, :event_name)
+
+  def put_goal(site, %{"goal_type" => "page", "page_path" => path} = params)
+      when is_binary(path),
+      do: put_goal(site, params, :page_path)
+
+  def put_goal(_site, %{"goal_type" => "event"}), do: {:missing, "event_name"}
+  def put_goal(_site, %{"goal_type" => "page"}), do: {:missing, "page_path"}
+  def put_goal(_site, _params), do: {:error, :invalid_goal_type}
+
+  defp put_goal(site, params, field) do
+    attrs =
+      params
+      |> Map.take([Atom.to_string(field), "display_name", "custom_props"])
+      |> Map.update("custom_props", %{}, fn
+        nil -> %{}
+        props -> props
+      end)
+
+    changeset = Goal.changeset(%Goal{site_id: site.id}, attrs)
+
+    if changeset.valid? do
+      key = goal_lookup(changeset, field)
+
+      case Repo.get_by(Goal, [{:site_id, site.id} | key]) do
+        nil -> Goals.create(site, attrs)
+        goal -> {:ok, goal}
+      end
+    else
+      {:error, changeset}
+    end
+  end
+
+  defp goal_lookup(changeset, :event_name) do
+    [
+      event_name: Changeset.get_field(changeset, :event_name),
+      custom_props: Changeset.get_field(changeset, :custom_props)
+    ]
+  end
+
+  defp goal_lookup(changeset, :page_path) do
+    [page_path: Changeset.get_field(changeset, :page_path), scroll_threshold: -1]
+  end
+
   def get_site(site) do
     with {:ok, tracker} <- Tracker.get_or_create_tracker_script_configuration(site) do
       {:ok, details(site, tracker)}
@@ -134,7 +194,7 @@ defmodule Lbframe.SitesAPI do
         {:ok, %{}}
 
       {:ok, %{} = config} ->
-        config = Map.take(config, @tracker_fields)
+        config = Map.take(config, @tracker_params)
 
         if Enum.all?(config, fn
              {"installation_type", type} -> type in [nil, "manual", "wordpress", "gtm", "npm"]
@@ -155,9 +215,6 @@ defmodule Lbframe.SitesAPI do
   defp details(site, tracker) do
     summary(site)
     |> Map.put(:custom_properties, site.allowed_event_props || [])
-    |> Map.put(
-      :tracker_script_configuration,
-      Map.take(tracker, ["id" | @tracker_fields] |> Enum.map(&String.to_existing_atom/1))
-    )
+    |> Map.put(:tracker_script_configuration, Map.take(tracker, [:id | @tracker_fields]))
   end
 end

@@ -8,6 +8,8 @@ defmodule Lbframe.Funnels.Report do
 
   def run(site, query, funnel) do
     {first, last} = Time.utc_boundaries(query)
+    first = unix_second(first)
+    last = unix_second(last)
 
     conditions = Enum.map(funnel.steps, &Goals.goal_condition(&1.goal))
 
@@ -26,7 +28,10 @@ defmodule Lbframe.Funnels.Report do
     # by depth. The only matches retained in the aggregation are goal events.
     step_events =
       from(e in ClickhouseEventV2,
-        where: e.site_id == ^site.id and e.timestamp >= ^first and e.timestamp <= ^last,
+        where: e.site_id == ^site.id,
+        where:
+          e.timestamp >= fragment("toDateTime(?, 'UTC')", ^first) and
+            e.timestamp <= fragment("toDateTime(?, 'UTC')", ^last),
         where: ^matching,
         select: %{user_id: e.user_id, timestamp: e.timestamp},
         select_merge: ^%{flags: step_flags}
@@ -39,7 +44,7 @@ defmodule Lbframe.Funnels.Report do
           depth:
             fragment(
               """
-              windowFunnel(86400, 'strict_increase')(toUInt64(toUnixTimestamp(?)),
+              windowFunnel(86400, 'strict_increase', 'strict_once')(toUInt64(toUnixTimestamp(?)),
                 ?[1], ?[2], ?[3], ?[4], ?[5], ?[6], ?[7], ?[8])
               """,
               e.timestamp,
@@ -84,6 +89,10 @@ defmodule Lbframe.Funnels.Report do
       end)
 
     %{steps: steps}
+  end
+
+  defp unix_second(timestamp) do
+    timestamp |> DateTime.from_naive!("Etc/UTC") |> DateTime.to_unix()
   end
 
   defp count_reaching(depths, step) do

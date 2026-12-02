@@ -8,7 +8,7 @@ defmodule LbframeWeb.SitesControllerTest do
 
   setup do
     owner = insert(:user)
-    team = insert(:team, hourly_api_request_limit: 100)
+    team = insert(:team, hourly_api_request_limit: 100) |> Repo.reload!()
     insert(:team_membership, user: owner, team: team, role: :owner)
     {:ok, key} = Auth.create_sites_api_key(owner, team, "Provisioning", nil)
     %{owner: owner, team: team, key: key}
@@ -171,13 +171,39 @@ defmodule LbframeWeb.SitesControllerTest do
              conn |> delete("#{@sites}/goals/1e9", %{site_id: site.domain}) |> json_response(404)
   end
 
+  test "distinct custom-property goals are idempotent and ambiguous display names are rejected",
+       %{conn: conn, key: key, team: team} do
+    conn = bearer(conn, key.key)
+    site = insert(:site, team: team, domain: "props.example")
+
+    pro = %{
+      site_id: site.domain,
+      goal_type: "event",
+      event_name: "Purchase",
+      custom_props: %{plan: "pro"},
+      display_name: "Pro purchase"
+    }
+
+    basic = %{pro | custom_props: %{plan: "basic"}, display_name: "Basic purchase"}
+
+    assert %{"id" => pro_id} = conn |> put("#{@sites}/goals", pro) |> json_response(200)
+    assert %{"id" => basic_id} = conn |> put("#{@sites}/goals", basic) |> json_response(200)
+    assert basic_id != pro_id
+    assert %{"id" => ^pro_id} = conn |> put("#{@sites}/goals", pro) |> json_response(200)
+
+    assert %{"error" => _} =
+             conn
+             |> put("#{@sites}/goals", %{pro | event_name: "Conflicting name"})
+             |> json_response(400)
+  end
+
   test "keys stay inside their team and lose access when the owner leaves", %{
     conn: conn,
     key: key,
     team: team,
     owner: owner
   } do
-    foreign_team = insert(:team)
+    foreign_team = insert(:team) |> Repo.reload!()
     foreign_site = insert(:site, team: foreign_team, domain: "foreign.example")
     insert(:team_membership, team: foreign_team, user: owner, role: :admin)
     conn = bearer(conn, key.key)

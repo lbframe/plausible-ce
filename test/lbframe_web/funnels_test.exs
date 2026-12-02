@@ -10,7 +10,7 @@ defmodule LbframeWeb.FunnelsTest do
     site = new_site(owner: owner, domain: "funnel.example")
     start = insert(:goal, site: site, event_name: "Start")
     finish = insert(:goal, site: site, event_name: "Finish")
-    {:ok, browser} = log_in(%{conn: conn, user: owner})
+    {:ok, conn: browser} = log_in(%{conn: conn, user: owner})
 
     %{browser: browser, owner: owner, site: site, start: start, finish: finish}
   end
@@ -73,7 +73,7 @@ defmodule LbframeWeb.FunnelsTest do
 
     visitor = new_user()
     add_member(site.team, user: visitor, role: :viewer)
-    {:ok, viewer} = log_in(%{conn: Phoenix.ConnTest.build_conn(), user: visitor})
+    {:ok, conn: viewer} = log_in(%{conn: conn, user: visitor})
     assert response(viewer |> get(Funnels.settings_path(site)), 404)
     assert %{"steps" => [_, _]} = viewer |> get(report_path) |> json_response(200)
 

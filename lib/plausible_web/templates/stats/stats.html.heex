@@ -19,7 +19,13 @@
     data-offset={Plausible.Site.tz_offset(@site)}
     data-has-goals={to_string(@has_goals)}
     data-conversions-opted-out={to_string(Plausible.Billing.Feature.Goals.opted_out?(@site))}
-    data-funnels-opted-out={to_string(ee?() and Plausible.Billing.Feature.Funnels.opted_out?(@site))}
+    data-funnels-opted-out={
+      to_string(
+        if ce?(),
+          do: not is_nil(assigns[:limited_to_segment_id]),
+          else: Plausible.Billing.Feature.Funnels.opted_out?(@site)
+      )
+    }
     data-props-opted-out={to_string(Plausible.Billing.Feature.Props.opted_out?(@site))}
     data-funnels-available={
       to_string(ce?() or Plausible.Billing.Feature.Funnels.check_availability(@site.team) == :ok)

@@ -7,7 +7,11 @@ defmodule Lbframe.Funnels.Definition do
   schema "lbframe_funnels" do
     belongs_to(:site, Plausible.Site)
     field(:name, :string)
-    has_many(:steps, Lbframe.Funnels.Step, preload_order: [asc: :position])
+
+    has_many(:steps, Lbframe.Funnels.Step,
+      foreign_key: :funnel_id,
+      preload_order: [asc: :position]
+    )
 
     timestamps()
   end

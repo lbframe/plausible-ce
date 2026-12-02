@@ -7,7 +7,11 @@ defmodule LbframeWeb.FunnelSettingsHTML do
       <h3 class="text-xl font-semibold">Funnels</h3>
 
       <p :if={@goals == []}>
-        To create a funnel, <.styled_link href={String.replace_suffix(@path, "/funnels", "/goals")}>set up a goal</.styled_link> first.
+        To create a funnel,
+        <.styled_link href={String.replace_suffix(@path, "/funnels", "/goals")}>
+          set up a goal
+        </.styled_link>
+        first.
       </p>
 
       <div :if={@goals != []} class="rounded-md bg-white p-5 dark:bg-gray-900">
@@ -20,8 +24,11 @@ defmodule LbframeWeb.FunnelSettingsHTML do
         />
       </div>
 
-      <details :for={funnel <- @definitions} class="rounded-md bg-white p-5 dark:bg-gray-900"
-        open={invalid_for(@invalid, to_string(funnel.id)) != nil}>
+      <details
+        :for={funnel <- @definitions}
+        class="rounded-md bg-white p-5 dark:bg-gray-900"
+        open={invalid_for(@invalid, to_string(funnel.id)) != nil}
+      >
         <summary class="cursor-pointer font-semibold">
           {funnel.name} <span class="font-normal">({length(funnel.steps)} steps)</span>
         </summary>

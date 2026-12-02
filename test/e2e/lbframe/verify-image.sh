@@ -2,6 +2,7 @@
 set -euo pipefail
 
 image=${1:?Pass the locally built image tag}
+export LBFRAME_SMOKE_BUILD_REF=${2:-}
 suffix=$(openssl rand -hex 5)
 network="lbframe-smoke-${suffix}"
 postgres="${network}-postgres"

@@ -55,7 +55,7 @@
       {render("_footer.html", assigns)}
     <% else %>
       <footer :if={ce?()} class="px-4 py-2 text-right text-xs text-gray-500 dark:text-gray-400">
-        <.styled_link href="https://github.com/lbframe/plausible-ce">Source</.styled_link>
+        <.styled_link href={source_url()}>Source</.styled_link>
       </footer>
     <% end %>
     <%= if assigns[:embedded] do %>

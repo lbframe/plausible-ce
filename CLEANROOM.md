@@ -10,3 +10,7 @@ these public behaviour references:
 - [Funnel analysis](https://plausible.io/docs/funnel-analysis)
 - [Stats API](https://plausible.io/docs/stats-api)
 - [ClickHouse aggregate functions](https://clickhouse.com/docs/reference/functions/aggregate-functions/parametric-functions#windowfunnel)
+
+The follow-up uses the Stats API's public role table for key access and
+ClickHouse's documented sliding window and `strict_once` mode for funnel
+ordering and event reuse. Date and goal handling reuse the imported CE code.

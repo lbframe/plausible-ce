@@ -6,6 +6,18 @@ defmodule PlausibleWeb.LayoutView do
   alias PlausibleWeb.Components.Billing.Notice
   alias PlausibleWeb.Components.Layout
 
+  def source_url do
+    repository = "https://github.com/lbframe/plausible-ce"
+
+    case System.get_env("BUILD_REF") do
+      ref when ref not in [nil, ""] ->
+        repository <> "/tree/" <> URI.encode(ref, &URI.char_unreserved?/1)
+
+      _ ->
+        repository
+    end
+  end
+
   def plausible_url do
     PlausibleWeb.Endpoint.url()
   end

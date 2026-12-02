@@ -8,7 +8,7 @@ import subprocess
 import time
 from html import unescape
 from html.parser import HTMLParser
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 BASE = os.environ["BASE_URL"]
@@ -119,7 +119,16 @@ def main():
     match = re.search(r'data-funnels="([^"]+)"', dashboard)
     assert match, "Dashboard does not expose funnel definitions"
     funnel = next(f for f in json.loads(unescape(match[1])) if f["name"] == "Smoke checkout")
-    assert "https://github.com/lbframe/plausible-ce" in dashboard
+    expected_source = "https://github.com/lbframe/plausible-ce"
+    if build_ref := os.environ.get("LBFRAME_SMOKE_BUILD_REF"):
+        expected_source += f"/tree/{quote(build_ref, safe='')}"
+    assert f'href="{expected_source}"' in dashboard
+
+    shared_link = api(key, "PUT", "/shared-links", {"site_id": SITE, "name": "Smoke embed"})
+    shared_url = urlsplit(shared_link["url"])
+    embedded = browser_request(browser, f"{shared_url.path}?{shared_url.query}&embed=true")
+    assert f'href="{expected_source}"' in embedded
+    print(f"{SCENARIO}: dashboard and embedded source link: {expected_source}")
 
     for _ in range(25):
         report = json.loads(browser_request(

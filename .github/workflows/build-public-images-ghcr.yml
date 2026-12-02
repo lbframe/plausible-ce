@@ -7,12 +7,13 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish:
+  verify:
     if: github.repository == 'lbframe/plausible-ce'
     runs-on: ubuntu-24.04
+    env:
+      BUILD_REF: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -26,32 +27,60 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
-          build-args: MIX_ENV=ce
+          build-args: |
+            MIX_ENV=ce
+            BUILD_REF=${{ env.BUILD_REF }}
           tags: lbframe-plausible-ce:smoke
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+            org.opencontainers.image.version=${{ env.BUILD_REF }}
 
       - name: Verify the image against fresh and upgraded databases
-        run: bash test/e2e/lbframe/verify-image.sh lbframe-plausible-ce:smoke
+        run: bash test/e2e/lbframe/verify-image.sh lbframe-plausible-ce:smoke "$BUILD_REF"
+
+      - name: Save verified image
+        if: github.ref_type == 'tag'
+        run: docker save lbframe-plausible-ce:smoke | gzip > "$RUNNER_TEMP/verified-image.tar.gz"
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: github.ref_type == 'tag'
+        with:
+          name: verified-image
+          path: ${{ runner.temp }}/verified-image.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    if: github.repository == 'lbframe/plausible-ce' && github.event_name == 'push' && github.ref_type == 'tag'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: verified-image
+          path: ${{ runner.temp }}
 
       - uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
-        if: github.ref_type == 'tag'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish verified image
-        if: github.ref_type == 'tag'
         shell: bash
         env:
           IMAGE_TAG: ${{ github.ref_name }}
         run: |
           image="ghcr.io/lbframe/plausible-ce:$IMAGE_TAG"
+          docker load --input "$RUNNER_TEMP/verified-image.tar.gz"
           docker tag lbframe-plausible-ce:smoke "$image"
           docker push "$image" | tee "$RUNNER_TEMP/plausible-push.log"
           digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/plausible-push.log")
           test -n "$digest"
+          published="ghcr.io/lbframe/plausible-ce@$digest"
+          docker pull "$published"
+          test "$(docker image inspect --format '{{.Id}}' "$published")" = "$(docker image inspect --format '{{.Id}}' lbframe-plausible-ce:smoke)"
           printf '%s@%s\n' "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"

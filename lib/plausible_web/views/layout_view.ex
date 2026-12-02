@@ -63,10 +63,8 @@ defmodule PlausibleWeb.LayoutView do
         %{key: "Visibility", value: "visibility", icon: :eye}
       end,
       %{key: "Goals", value: "goals", icon: :check_circle},
-      on_ee do
-        if regular_site? do
-          %{key: "Funnels", value: "funnels", icon: :funnel}
-        end
+      if regular_site? do
+        %{key: "Funnels", value: "funnels", icon: :funnel}
       end,
       %{key: "Custom properties", value: "properties", icon: :document_text},
       if regular_site? do
@@ -113,7 +111,7 @@ defmodule PlausibleWeb.LayoutView do
           if(ee?() and not Teams.setup?(current_team) and subscription?,
             do: %{key: "Invoices", value: "billing/invoices", icon: :banknotes}
           ),
-          if(not Teams.setup?(current_team),
+          if(ce?() or not Teams.setup?(current_team),
             do: %{key: "API keys", value: "api-keys", icon: :key}
           ),
           if(Plausible.Users.type(conn.assigns.current_user) == :standard,

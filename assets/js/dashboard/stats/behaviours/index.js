@@ -6,6 +6,7 @@ import GoalConversions, {
   SPECIAL_GOALS
 } from './goal-conversions'
 import Properties from './props'
+import LbframeFunnel from '../../lbframe/funnel'
 import { FeatureSetupNotice } from '../../components/notice'
 import { hasConversionGoalFilter } from '../../util/filters'
 import { useSiteContext } from '../../site-context'
@@ -20,7 +21,7 @@ function maybeRequire() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('../../extra/funnel')
   } else {
-    return { default: null }
+    return { default: LbframeFunnel }
   }
 }
 

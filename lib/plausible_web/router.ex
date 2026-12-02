@@ -376,6 +376,37 @@ defmodule PlausibleWeb.Router do
     end
   end
 
+  on_ce do
+    scope "/api/v1/sites", LbframeWeb, assigns: %{api_context: :lbframe_sites} do
+      pipe_through [:public_api, PlausibleWeb.Plugs.AuthorizePublicAPI]
+
+      scope assigns: %{api_scope: "sites:read:*"} do
+        get "/", SitesController, :index
+        get "/teams", SitesController, :teams
+        get "/goals", SitesController, :goals
+        get "/custom-props", SitesController, :custom_props
+        get "/:site_id", SitesController, :show
+      end
+
+      scope assigns: %{api_scope: "sites:provision:*"} do
+        post "/", SitesController, :create
+        put "/goals", SitesController, :put_goal
+        delete "/goals/:goal_id", SitesController, :delete_goal
+        put "/shared-links", SitesController, :shared_link
+        put "/custom-props", SitesController, :put_custom_prop
+        delete "/custom-props/*property", SitesController, :delete_custom_prop
+        put "/:site_id", SitesController, :update
+        delete "/:site_id", SitesController, :delete
+      end
+    end
+
+    scope "/api/stats", LbframeWeb do
+      pipe_through :internal_stats_api
+
+      get "/:domain/lbframe-funnels/:id", FunnelStatsController, :show
+    end
+  end
+
   scope "/api", PlausibleWeb do
     scope [] do
       pipe_through :external_api
@@ -606,6 +637,13 @@ defmodule PlausibleWeb.Router do
 
     on_ee do
       get "/:domain/settings/funnels", SiteController, :settings_funnels
+    else
+      scope alias: false do
+        get "/:domain/settings/funnels", LbframeWeb.FunnelSettingsController, :index
+        post "/:domain/settings/funnels", LbframeWeb.FunnelSettingsController, :create
+        put "/:domain/settings/funnels/:id", LbframeWeb.FunnelSettingsController, :update
+        delete "/:domain/settings/funnels/:id", LbframeWeb.FunnelSettingsController, :delete
+      end
     end
 
     get "/:domain/settings/danger-zone", SiteController, :settings_danger_zone

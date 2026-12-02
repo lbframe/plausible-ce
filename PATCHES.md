@@ -24,6 +24,7 @@ The independent implementation lives under `lib/lbframe/`,
 | `.github/workflows/node.yml` | Run frontend checks on GitHub-hosted runners for the fork. |
 | `.github/workflows/codespell.yml` | Run spelling checks on source directories present in the fork. |
 | `.github/workflows/migrations-validation.yml` | Use the release smoke test for the fork's additive migration. |
+| `.dialyzer_ignore_ce.exs` | Baseline the existing CE warnings by file, line and warning type so CI still rejects new findings. |
 | `config/.env.test` | Restore synthetic OAuth fixture inputs used by the core Google API tests. |
 | `test/plausible_web/controllers/settings_controller_test.exs` | Keep the cloud subscription-gate assertion scoped to the cloud build. |
 | `test/plausible_web/controllers/site_controller_test.exs` | Expect the CE Funnels settings link. |

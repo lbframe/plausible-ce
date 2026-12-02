@@ -26,10 +26,12 @@ defmodule Plausible.MixProject do
           ]
         ]
       ],
-      dialyzer: [
-        plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
-        plt_add_apps: [:mix, :ex_unit]
-      ]
+      dialyzer:
+        [
+          plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
+          plt_add_apps: [:mix, :ex_unit]
+        ] ++
+          if(Mix.env() == :ce_test, do: [ignore_warnings: ".dialyzer_ignore_ce.exs"], else: [])
     ]
   end
 

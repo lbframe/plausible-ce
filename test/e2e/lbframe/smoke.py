@@ -115,9 +115,15 @@ def main():
     time.sleep(1.1)
     event("Purchase", 1)
 
-    dashboard = browser_request(browser, f"/{SITE}?period=day")
-    match = re.search(r'data-funnels="([^"]+)"', dashboard)
-    assert match, "Dashboard does not expose funnel definitions"
+    # The dashboard appears once the first pageview reaches ClickHouse.
+    for _ in range(25):
+        dashboard = browser_request(browser, f"/{SITE}?period=day")
+        match = re.search(r'data-funnels="([^"]+)"', dashboard)
+        if match:
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("Dashboard does not expose funnel definitions")
     funnel = next(f for f in json.loads(unescape(match[1])) if f["name"] == "Smoke checkout")
     expected_source = "https://github.com/lbframe/plausible-ce"
     if build_ref := os.environ.get("LBFRAME_SMOKE_BUILD_REF"):

@@ -1187,6 +1187,7 @@ defmodule PlausibleWeb.SettingsControllerTest do
       assert key.scopes == ["sites:provision:*"]
     end
 
+    @tag :ee_only
     test "can't create a Sites API key without Sites API feature", %{conn: conn, user: user} do
       user |> subscribe_to_business_plan()
 

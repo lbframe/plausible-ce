@@ -111,7 +111,7 @@ defmodule PlausibleWeb.LayoutView do
           if(ee?() and not Teams.setup?(current_team) and subscription?,
             do: %{key: "Invoices", value: "billing/invoices", icon: :banknotes}
           ),
-          if(ce?() or not Teams.setup?(current_team),
+          if(not Teams.setup?(current_team),
             do: %{key: "API keys", value: "api-keys", icon: :key}
           ),
           if(Plausible.Users.type(conn.assigns.current_user) == :standard,

@@ -10,7 +10,7 @@ The independent implementation lives under `lib/lbframe/`,
 | `lib/plausible_web/controllers/stats_controller.ex` | Mount the site's CE funnel definitions in the dashboard data. |
 | `lib/plausible_web/plugs/authorize_public_api.ex` | Share core Bearer authentication, scope checks and rate limiting with the independent Sites API. |
 | `lib/plausible_web/router.ex` | Route CE provisioning, funnel settings and funnel reporting. |
-| `lib/plausible_web/views/layout_view.ex` | Show the Funnels tab and link to API keys for CE teams. |
+| `lib/plausible_web/views/layout_view.ex` | Show the Funnels tab for CE sites. |
 | `lib/plausible_web/templates/settings/new_api_key.html.heex` | Show the Sites API key selector in CE. |
 | `lib/plausible_web/templates/stats/stats.html.heex` | Expose CE funnel availability to the dashboard. |
 | `assets/css/app.css` | Include CE funnel settings in Tailwind source scanning. |
@@ -24,6 +24,7 @@ The independent implementation lives under `lib/lbframe/`,
 | `.github/workflows/codespell.yml` | Run spelling checks on source directories present in the fork. |
 | `.github/workflows/migrations-validation.yml` | Use the release smoke test for the fork's additive migration. |
 | `config/.env.test` | Restore synthetic OAuth fixture inputs used by the core Google API tests. |
+| `test/plausible_web/controllers/settings_controller_test.exs` | Keep the cloud subscription-gate assertion scoped to the cloud build. |
 | `test/plausible_web/controllers/site_controller_test.exs` | Expect the CE Funnels settings link. |
 | `test/plausible_web/controllers/stats_controller_test.exs` | Normalize checkout line endings in expected export fixtures. |
 

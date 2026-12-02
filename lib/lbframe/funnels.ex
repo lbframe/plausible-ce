@@ -26,16 +26,18 @@ defmodule Lbframe.Funnels do
   end
 
   def get(site, id) do
-    with {:ok, id} <- parse_id(id) do
-      for_site(site)
-      |> where([d], d.id == ^id)
-      |> join(:inner, [d], s in assoc(d, :steps))
-      |> join(:inner, [_d, s], g in assoc(s, :goal))
-      |> order_by([_d, s], asc: s.position)
-      |> preload([_d, s, g], steps: {s, goal: g})
-      |> Repo.one()
-    else
-      :error -> nil
+    case parse_id(id) do
+      {:ok, id} ->
+        for_site(site)
+        |> where([d], d.id == ^id)
+        |> join(:inner, [d], s in assoc(d, :steps))
+        |> join(:inner, [_d, s], g in assoc(s, :goal))
+        |> order_by([_d, s], asc: s.position)
+        |> preload([_d, s, g], steps: {s, goal: g})
+        |> Repo.one()
+
+      :error ->
+        nil
     end
   end
 

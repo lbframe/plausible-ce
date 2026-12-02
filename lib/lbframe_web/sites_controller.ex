@@ -63,13 +63,15 @@ defmodule LbframeWeb.SitesController do
   end
 
   def goals(conn, params) do
-    with {:ok, paging} <- pagination_params(params) do
-      site_action(conn, params, :read, fn site ->
-        query = Goals.for_site_query(site, preload_funnels?: false)
-        {:ok, page(query, paging, :goals, &goal_json/1)}
-      end)
-    else
-      error -> respond(conn, error)
+    case pagination_params(params) do
+      {:ok, paging} ->
+        site_action(conn, params, :read, fn site ->
+          query = Goals.for_site_query(site, preload_funnels?: false)
+          {:ok, page(query, paging, :goals, &goal_json/1)}
+        end)
+
+      error ->
+        respond(conn, error)
     end
   rescue
     error in ArgumentError ->
@@ -181,9 +183,8 @@ defmodule LbframeWeb.SitesController do
   end
 
   defp paginated(conn, params, query, key, map) do
-    with {:ok, paging} <- pagination_params(params) do
-      json(conn, page(query, paging, key, map))
-    else
+    case pagination_params(params) do
+      {:ok, paging} -> json(conn, page(query, paging, key, map))
       error -> respond(conn, error)
     end
   rescue

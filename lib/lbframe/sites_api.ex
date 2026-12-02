@@ -204,10 +204,7 @@ defmodule Lbframe.SitesAPI do
       {:ok, %{} = config} ->
         config = Map.take(config, @tracker_params)
 
-        if Enum.all?(config, fn
-             {"installation_type", type} -> type in [nil, "manual", "wordpress", "gtm", "npm"]
-             {_key, value} -> is_boolean(value)
-           end) do
+        if Enum.all?(config, &valid_tracker_param?/1) do
           {:ok, config}
         else
           {:error, :invalid_tracker_config}
@@ -217,6 +214,11 @@ defmodule Lbframe.SitesAPI do
         {:error, :invalid_tracker_config}
     end
   end
+
+  defp valid_tracker_param?({"installation_type", type}),
+    do: type in [nil, "manual", "wordpress", "gtm", "npm"]
+
+  defp valid_tracker_param?({_key, value}), do: is_boolean(value)
 
   # The ingestion gate reads from the site cache. Publish only after commit so
   # an API client can send events immediately after provisioning a domain.

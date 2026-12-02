@@ -242,6 +242,45 @@ defmodule LbframeWeb.SitesControllerTest do
     assert %{"error" => _} = conn |> get(@sites) |> json_response(403)
   end
 
+  test "Billing can create Stats and Sites keys for reads but cannot provision", %{
+    conn: conn,
+    team: team
+  } do
+    user = insert(:user)
+    site = insert(:site, team: team, domain: "billing.example")
+    insert(:team_membership, team: team, user: user, role: :billing)
+
+    assert {:ok, stats_key} = Auth.create_stats_api_key(user, team, "Stats", nil)
+    assert {:ok, sites_key} = Auth.create_sites_api_key(user, team, "Sites", nil)
+
+    for key <- [stats_key, sites_key] do
+      api = bearer(conn, key.key)
+
+      assert %{"domain" => "billing.example"} =
+               api |> get("#{@sites}/#{site.domain}") |> json_response(200)
+
+      assert %{"goals" => []} =
+               api |> get("#{@sites}/goals", %{site_id: site.domain}) |> json_response(200)
+
+      assert %{"custom_properties" => []} =
+               api |> get("#{@sites}/custom-props", %{site_id: site.domain}) |> json_response(200)
+    end
+
+    assert %{"error" => _} =
+             conn
+             |> bearer(sites_key.key)
+             |> put("#{@sites}/#{site.domain}", %{domain: "denied.example"})
+             |> json_response(403)
+  end
+
+  test "guest routes return a clear unsupported response", %{conn: conn, key: key} do
+    api = bearer(conn, key.key)
+    expected = %{"error" => "Guest provisioning is not implemented in this build."}
+
+    assert api |> get("#{@sites}/guests") |> json_response(501) == expected
+    assert api |> put("#{@sites}/guests") |> json_response(501) == expected
+  end
+
   test "all endpoints share the core hourly rate limit", %{conn: conn, team: team, key: key} do
     team |> Ecto.Changeset.change(hourly_api_request_limit: 1) |> Repo.update!()
     conn = bearer(conn, key.key)

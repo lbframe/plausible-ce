@@ -8,6 +8,7 @@ defmodule Lbframe.SitesAPI do
   alias Plausible.Teams.Memberships
   alias PlausibleWeb.Tracker
 
+  # Stats API keys also support Billing members for team-scoped reads.
   @key_roles [:owner, :admin, :editor, :billing]
   @write_roles [:owner, :admin, :editor]
   @tracker_fields ~w(installation_type track_404_pages hash_based_routing outbound_links
@@ -81,21 +82,28 @@ defmodule Lbframe.SitesAPI do
     from(s in Site.regular(), where: s.team_id == ^team.id, order_by: [desc: s.id])
   end
 
-  def with_site(_team, domain, _operation) when not is_binary(domain) or domain == "",
+  def with_site(_team, domain, _mode, _operation) when not is_binary(domain) or domain == "",
     do: {:missing, "site_id"}
 
-  def with_site(nil, _domain, _operation), do: {:error, :not_found}
+  def with_site(nil, _domain, _mode, _operation), do: {:error, :not_found}
 
-  def with_site(team, domain, operation) do
-    Repo.transact(fn ->
-      site =
-        sites_query(team)
-        |> where([s], s.domain == ^domain or s.domain_changed_from == ^domain)
-        |> lock("FOR UPDATE")
-        |> Repo.one()
+  def with_site(team, domain, mode, operation) do
+    query =
+      team
+      |> sites_query()
+      |> where([s], s.domain == ^domain or s.domain_changed_from == ^domain)
 
-      if site, do: operation.(site), else: {:error, :not_found}
-    end)
+    case mode do
+      :read -> run_site_operation(query, operation)
+      :write -> Repo.transact(fn -> run_site_operation(lock(query, "FOR UPDATE"), operation) end)
+    end
+  end
+
+  defp run_site_operation(query, operation) do
+    case Repo.one(query) do
+      %Site{} = site -> operation.(site)
+      nil -> {:error, :not_found}
+    end
   end
 
   def create_site(user, team, params) do

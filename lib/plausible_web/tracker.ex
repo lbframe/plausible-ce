@@ -140,32 +140,42 @@ defmodule PlausibleWeb.Tracker do
   end
 
   def get_or_create_tracker_script_configuration(site, params \\ %{}) do
-    configuration = get_tracker_script_configuration(site)
+    case get_tracker_script_configuration(site) do
+      nil -> Repo.transact(fn -> create_tracker_script_configuration(site, params) end)
+      configuration -> {:ok, configuration}
+    end
+  end
 
-    if configuration do
-      {:ok, configuration}
-    else
-      Repo.transact(fn ->
-        with {:ok, created_config} <-
-               Repo.insert(
-                 TrackerScriptConfiguration.installation_changeset(
-                   %TrackerScriptConfiguration{site_id: site.id},
-                   params
-                 )
-               ),
-             %TrackerScriptConfiguration{} = reloaded_config <-
+  defp create_tracker_script_configuration(site, params) do
+    changeset =
+      %TrackerScriptConfiguration{site_id: site.id}
+      |> TrackerScriptConfiguration.installation_changeset(params)
+      |> Ecto.Changeset.unique_constraint(:site_id)
+
+    case Repo.insert(changeset, mode: :savepoint) do
+      {:ok, created_config} ->
+        with %TrackerScriptConfiguration{} = config <-
                maybe_reload_tracker_script_configuration(created_config) do
-          sync_goals(site, %{}, reloaded_config)
+          sync_goals(site, %{}, config)
 
           on_ee do
-            :ok = broadcast_script_insert(reloaded_config)
+            :ok = broadcast_script_insert(config)
           else
-            :ok = broadcast_script_upsert(reloaded_config)
+            :ok = broadcast_script_upsert(config)
           end
 
-          {:ok, reloaded_config}
+          {:ok, config}
         end
-      end)
+
+      {:error, %Ecto.Changeset{errors: [site_id: {_, [constraint: :unique, constraint_name: _]}]}} =
+          error ->
+        case get_tracker_script_configuration(site) do
+          nil -> error
+          configuration -> {:ok, configuration}
+        end
+
+      {:error, _} = error ->
+        error
     end
   end
 

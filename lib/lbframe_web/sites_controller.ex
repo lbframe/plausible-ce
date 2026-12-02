@@ -7,7 +7,7 @@ defmodule LbframeWeb.SitesController do
   alias Plausible.{Goal, Goals, Pagination, Props, Repo, Site, Sites}
   alias PlausibleWeb.Api.Helpers, as: API
 
-  plug(:authorize_team)
+  plug(:authorize_team when action != :guests_unavailable)
 
   def index(conn, params) do
     paginated(
@@ -31,7 +31,13 @@ defmodule LbframeWeb.SitesController do
     end)
   end
 
-  def show(conn, params), do: site_action(conn, params, &SitesAPI.get_site/1)
+  def show(conn, params), do: site_action(conn, params, :read, &SitesAPI.get_site/1)
+
+  def guests_unavailable(conn, _params) do
+    conn
+    |> put_status(:not_implemented)
+    |> json(%{error: "Guest provisioning is not implemented in this build."})
+  end
 
   def create(conn, params) do
     result = SitesAPI.create_site(conn.assigns.current_user, conn.assigns.api_team, params)
@@ -43,6 +49,7 @@ defmodule LbframeWeb.SitesController do
       SitesAPI.with_site(
         conn.assigns.api_team,
         params["site_id"],
+        :write,
         &SitesAPI.update_site(&1, params)
       )
 
@@ -50,14 +57,14 @@ defmodule LbframeWeb.SitesController do
   end
 
   def delete(conn, params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       with {:ok, _} <- Site.Removal.run(site), do: {:ok, %{deleted: "true"}}
     end)
   end
 
   def goals(conn, params) do
     with {:ok, paging} <- pagination_params(params) do
-      site_action(conn, params, fn site ->
+      site_action(conn, params, :read, fn site ->
         query = Goals.for_site_query(site, preload_funnels?: false)
         {:ok, page(query, paging, :goals, &goal_json/1)}
       end)
@@ -72,7 +79,7 @@ defmodule LbframeWeb.SitesController do
   end
 
   def put_goal(conn, params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       with {:ok, goal} <- SitesAPI.put_goal(site, params) do
         response =
           goal |> goal_json() |> Map.delete(:custom_props) |> Map.put(:domain, site.domain)
@@ -83,7 +90,7 @@ defmodule LbframeWeb.SitesController do
   end
 
   def delete_goal(conn, %{"goal_id" => raw_id} = params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       with {id, ""} when id > 0 and id <= 9_223_372_036_854_775_807 <- Integer.parse(raw_id),
            :ok <- Goals.delete(id, site) do
         {:ok, %{deleted: "true"}}
@@ -94,7 +101,7 @@ defmodule LbframeWeb.SitesController do
   end
 
   def shared_link(conn, params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       case params["name"] do
         name when is_binary(name) and name != "" ->
           with {:ok, link} <- get_or_create_link(site, name) do
@@ -115,13 +122,13 @@ defmodule LbframeWeb.SitesController do
   end
 
   def custom_props(conn, params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :read, fn site ->
       {:ok, %{custom_properties: Enum.map(site.allowed_event_props || [], &%{property: &1})}}
     end)
   end
 
   def put_custom_prop(conn, params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       case params["property"] do
         property when is_binary(property) ->
           with {:ok, _site} <- Props.allow(site, property), do: {:ok, %{created: true}}
@@ -133,7 +140,7 @@ defmodule LbframeWeb.SitesController do
   end
 
   def delete_custom_prop(conn, %{"property" => parts} = params) do
-    site_action(conn, params, fn site ->
+    site_action(conn, params, :write, fn site ->
       with {:ok, _site} <- Props.disallow(site, Enum.join(parts, "/")),
            do: {:ok, %{deleted: true}}
     end)
@@ -158,8 +165,8 @@ defmodule LbframeWeb.SitesController do
     end
   end
 
-  defp site_action(conn, params, action) do
-    respond(conn, SitesAPI.with_site(conn.assigns.api_team, params["site_id"], action))
+  defp site_action(conn, params, mode, action) do
+    respond(conn, SitesAPI.with_site(conn.assigns.api_team, params["site_id"], mode, action))
   end
 
   defp goal_json(goal) do

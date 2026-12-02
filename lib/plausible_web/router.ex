@@ -385,6 +385,7 @@ defmodule PlausibleWeb.Router do
         get "/teams", SitesController, :teams
         get "/goals", SitesController, :goals
         get "/custom-props", SitesController, :custom_props
+        get "/guests", SitesController, :guests_unavailable
         get "/:site_id", SitesController, :show
       end
 
@@ -395,6 +396,7 @@ defmodule PlausibleWeb.Router do
         put "/shared-links", SitesController, :shared_link
         put "/custom-props", SitesController, :put_custom_prop
         delete "/custom-props/*property", SitesController, :delete_custom_prop
+        put "/guests", SitesController, :guests_unavailable
         put "/:site_id", SitesController, :update
         delete "/:site_id", SitesController, :delete
       end

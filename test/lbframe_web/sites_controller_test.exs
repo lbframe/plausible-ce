@@ -165,6 +165,11 @@ defmodule LbframeWeb.SitesControllerTest do
              |> put("#{@sites}/goals", %{site_id: site.domain, goal_type: "unknown"})
              |> json_response(400)
 
+    assert %{"error" => "Missing required parameter: event_name."} =
+             conn
+             |> put("#{@sites}/goals", %{site_id: site.domain, goal_type: "event"})
+             |> json_response(400)
+
     assert %{"error" => _} = conn |> get("#{@sites}/goals") |> json_response(400)
 
     assert %{"error" => _} =

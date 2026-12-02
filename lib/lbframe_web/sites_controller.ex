@@ -111,7 +111,7 @@ defmodule LbframeWeb.SitesController do
           end
 
         _ ->
-          {:missing, "name"}
+          {:error, {:missing, "name"}}
       end
     end)
   end
@@ -136,7 +136,7 @@ defmodule LbframeWeb.SitesController do
           with {:ok, _site} <- Props.allow(site, property), do: {:ok, %{created: true}}
 
         _ ->
-          {:missing, "property"}
+          {:error, {:missing, "property"}}
       end
     end)
   end
@@ -226,7 +226,7 @@ defmodule LbframeWeb.SitesController do
 
   defp respond(conn, {:ok, response}), do: json(conn, response)
 
-  defp respond(conn, {:missing, field}),
+  defp respond(conn, {:error, {:missing, field}}),
     do: API.bad_request(conn, "Missing required parameter: #{field}.")
 
   defp respond(conn, {:error, %Ecto.Changeset{} = changeset}) do

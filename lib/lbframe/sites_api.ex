@@ -83,7 +83,7 @@ defmodule Lbframe.SitesAPI do
   end
 
   def with_site(_team, domain, _mode, _operation) when not is_binary(domain) or domain == "",
-    do: {:missing, "site_id"}
+    do: {:error, {:missing, "site_id"}}
 
   def with_site(nil, _domain, _mode, _operation), do: {:error, :not_found}
 
@@ -134,8 +134,8 @@ defmodule Lbframe.SitesAPI do
       when is_binary(path),
       do: put_goal(site, params, :page_path)
 
-  def put_goal(_site, %{"goal_type" => "event"}), do: {:missing, "event_name"}
-  def put_goal(_site, %{"goal_type" => "page"}), do: {:missing, "page_path"}
+  def put_goal(_site, %{"goal_type" => "event"}), do: {:error, {:missing, "event_name"}}
+  def put_goal(_site, %{"goal_type" => "page"}), do: {:error, {:missing, "page_path"}}
   def put_goal(_site, _params), do: {:error, :invalid_goal_type}
 
   defp put_goal(site, params, field) do

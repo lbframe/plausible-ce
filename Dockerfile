@@ -22,7 +22,7 @@ RUN mkdir /app
 WORKDIR /app
 
 # install build dependencies
-RUN apk add --no-cache git "nodejs-current=23.11.1-r0" yarn npm python3 ca-certificates wget gnupg make gcc libc-dev brotli
+RUN apk add --no-cache git nodejs yarn npm python3 ca-certificates wget gnupg make gcc libc-dev brotli
 
 COPY mix.exs ./
 COPY mix.lock ./
@@ -42,7 +42,6 @@ COPY assets ./assets
 COPY tracker ./tracker
 COPY priv ./priv
 COPY lib ./lib
-COPY extra ./extra
 
 RUN npm run deploy --prefix ./tracker && \
   mix assets.deploy && \

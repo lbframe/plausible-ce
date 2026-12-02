@@ -3,7 +3,7 @@ name: Elixir CI
 on:
   pull_request:
   push:
-    branches: [master, stable]
+    branches: [main]
   merge_group:
 
 concurrency:
@@ -17,10 +17,10 @@ env:
 jobs:
   build:
     name: "Build and test (${{ matrix.mix_env }}, ${{ matrix.postgres_image }})"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     strategy:
       matrix:
-        mix_env: ["test", "ce_test"]
+        mix_env: ["ce_test"]
         postgres_image: ["postgres:18"]
         mix_test_partition: [1, 2, 3, 4, 5, 6]
 
@@ -45,7 +45,7 @@ jobs:
         env:
           CLICKHOUSE_SKIP_USER_SETUP: 1
           options: >-
-            --health-cmd nc -zw3 localhost 8124
+            --health-cmd "clickhouse-client --query 'SELECT 1'"
             --health-interval 10s
             --health-timeout 5s
             --health-retries 5
@@ -100,21 +100,12 @@ jobs:
       - run: mix do ecto.create, ecto.migrate
       - run: mix run -e "Tzdata.ReleaseUpdater.poll_for_update"
 
-      - run: make minio
-        if: env.MIX_ENV == 'test'
-      - run: mix test --include slow --include minio --include migrations --max-failures 1 --warnings-as-errors --partitions 6
-        if: env.MIX_ENV == 'test'
-        env:
-          MINIO_HOST_FOR_CLICKHOUSE: "172.17.0.1"
-          MIX_TEST_PARTITION: ${{ matrix.mix_test_partition }}
-
-
       - run: mix test --include slow --include migrations --max-failures 1 --warnings-as-errors --partitions 6
-        if: env.MIX_ENV == 'ce_test'
         env:
           MIX_TEST_PARTITION: ${{ matrix.mix_test_partition }}
 
   e2e:
+    if: github.repository != 'lbframe/plausible-ce'
     name: End-to-end tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
@@ -234,7 +225,7 @@ jobs:
           retention-days: 1
 
   merge-sharded-e2e-test-report:
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.repository != 'lbframe/plausible-ce' }}
     needs: [e2e]
     timeout-minutes: 15
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -260,6 +251,7 @@ jobs:
         run: npx playwright merge-reports --reporter list ../all-e2e-blob-reports
 
   static:
+    if: github.repository != 'lbframe/plausible-ce'
     name: Static checks (format, credo, dialyzer)
     env:
       MIX_ENV: test

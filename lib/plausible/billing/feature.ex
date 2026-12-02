@@ -219,6 +219,10 @@ defmodule Plausible.Billing.Feature.SitesAPI do
   use Plausible.Billing.Feature,
     name: :sites_api,
     display_name: "Sites API"
+
+  on_ce do
+    def check_availability(_team), do: :ok
+  end
 end
 
 defmodule Plausible.Billing.Feature.SSO do

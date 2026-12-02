@@ -170,7 +170,10 @@ defmodule PlausibleWeb.SettingsController do
     current_team = conn.assigns[:current_team]
 
     sites_api_enabled? =
-      Plausible.Billing.Feature.SitesAPI.check_availability(current_team) == :ok
+      on_ee(
+        do: Plausible.Billing.Feature.SitesAPI.check_availability(current_team) == :ok,
+        else: Lbframe.SitesAPI.can_create_key?(conn.assigns.current_user, current_team)
+      )
 
     changeset = Auth.ApiKey.changeset(%Auth.ApiKey{type: "stats_api"}, current_team, %{})
 
@@ -182,7 +185,10 @@ defmodule PlausibleWeb.SettingsController do
     current_team = conn.assigns.current_team
 
     sites_api_enabled? =
-      Plausible.Billing.Feature.SitesAPI.check_availability(current_team) == :ok
+      on_ee(
+        do: Plausible.Billing.Feature.SitesAPI.check_availability(current_team) == :ok,
+        else: Lbframe.SitesAPI.can_create_key?(conn.assigns.current_user, current_team)
+      )
 
     api_key_fn =
       if type == "sites_api" do
@@ -200,6 +206,11 @@ defmodule PlausibleWeb.SettingsController do
       {:error, :upgrade_required} ->
         conn
         |> put_flash(:error, "Your current subscription plan does not include Sites API access")
+        |> redirect(to: Routes.settings_path(conn, :new_api_key))
+
+      {:error, :permission_denied} ->
+        conn
+        |> put_flash(:error, "You do not have permission to create a Sites API key for this team")
         |> redirect(to: Routes.settings_path(conn, :new_api_key))
 
       {:error, changeset} ->

@@ -44,7 +44,7 @@ defmodule Lbframe.Funnels.Report do
           depth:
             fragment(
               """
-              windowFunnel(86400, 'strict_increase', 'strict_once')(toUInt64(toUnixTimestamp(?)),
+              windowFunnel(86400, 'strict_once')(toUInt64(toUnixTimestamp(?)),
                 ?[1], ?[2], ?[3], ?[4], ?[5], ?[6], ?[7], ?[8])
               """,
               e.timestamp,

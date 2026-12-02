@@ -49,17 +49,17 @@ defmodule Lbframe.FunnelReportTest do
              steps: [
                %{visitors: 8, conversion_from_start: 100.0, drop_off: 0},
                %{
-                 visitors: 5,
-                 conversion_from_start: 62.5,
-                 conversion_from_previous: 62.5,
-                 drop_off: 3
+                 visitors: 6,
+                 conversion_from_start: 75.0,
+                 conversion_from_previous: 75.0,
+                 drop_off: 2
                },
                %{
-                 visitors: 1,
-                 conversion_from_start: 12.5,
-                 conversion_from_previous: 20.0,
+                 visitors: 2,
+                 conversion_from_start: 25.0,
+                 conversion_from_previous: 33.3,
                  drop_off: 4,
-                 drop_off_percentage: 80.0
+                 drop_off_percentage: 66.7
                }
              ]
            } = Report.run(site, query, funnel)
@@ -73,6 +73,77 @@ defmodule Lbframe.FunnelReportTest do
 
     assert %{steps: [%{visitors: 0, conversion_from_start: nil} | _]} =
              Report.run(site, empty, funnel)
+  end
+
+  test "counts distinct steps in the same second and rejects earlier finishing events" do
+    site = insert(:site)
+    start = insert(:goal, site: site, page_path: "/pricing/*")
+    finish = insert(:goal, site: site, event_name: "Buy")
+    funnel = create_funnel(site, [start, finish])
+    base = ~N[2026-03-10 12:00:00]
+
+    populate_stats(site, [
+      build_event(1, base, 0, :start),
+      build_event(1, base, 0, :buy),
+      build_event(2, base, 0, :start),
+      build_event(2, base, -1, :buy)
+    ])
+
+    assert visitors(site, funnel) == [2, 1]
+  end
+
+  test "includes 24 hours exactly and excludes a finish one second later" do
+    site = insert(:site)
+    start = insert(:goal, site: site, page_path: "/pricing/*")
+    finish = insert(:goal, site: site, event_name: "Buy")
+    funnel = create_funnel(site, [start, finish])
+    base = ~N[2026-03-10 12:00:00]
+
+    # Fixed identities isolate the query window from daily salt rotation.
+    populate_stats(site, [
+      build_event(1, base, 0, :start),
+      build_event(1, base, 86_400, :buy),
+      build_event(2, base, 0, :start),
+      build_event(2, base, 86_401, :buy)
+    ])
+
+    assert visitors(site, funnel) == [2, 1]
+  end
+
+  test "requires separate events for overlapping and repeated goals, even within one second" do
+    site = insert(:site)
+    broad = insert(:goal, site: site, page_path: "/pricing/*")
+    narrow = insert(:goal, site: site, page_path: "/pricing/team")
+    overlapping = create_funnel(site, [broad, narrow])
+    repeated = create_funnel(site, [broad, broad], "Repeat")
+    base = ~N[2026-03-10 12:00:00]
+    broad_only = build(:pageview, user_id: 2, timestamp: base, pathname: "/pricing/other")
+
+    populate_stats(site, [
+      build_event(1, base, 0, :start),
+      build_event(2, base, 0, :start),
+      broad_only
+    ])
+
+    assert visitors(site, overlapping) == [2, 1]
+    assert visitors(site, repeated) == [2, 1]
+  end
+
+  defp create_funnel(site, goals, name \\ "Journey") do
+    {:ok, funnel} =
+      Funnels.create(site, %{
+        "name" => name,
+        "goal_ids" => Enum.map(goals, & &1.id)
+      })
+
+    funnel
+  end
+
+  defp visitors(site, funnel) do
+    query =
+      Query.from(site, %{"period" => "custom", "from" => "2026-03-10", "to" => "2026-03-11"})
+
+    Enum.map(Report.run(site, query, funnel).steps, & &1.visitors)
   end
 
   defp build_event(user_id, base, offset, event) do

@@ -45,8 +45,8 @@ export default function Funnel({ funnelName }: { funnelName: string }) {
     <section className="mt-4">
       <h4 className="font-semibold dark:text-gray-100">{funnel.name}</h4>
       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        Funnels use the selected dates and native events. Dashboard filters and
-        date comparisons are ignored.
+        Plausible’s daily salt rotation resets visitor identity, ending active
+        journeys, and funnels ignore dashboard filters and date comparisons.
       </p>
       {report.isPending && (
         <p role="status" className="mt-4 text-sm">

@@ -41,9 +41,19 @@ defmodule LbframeWeb.FunnelsTest do
 
     report_path = "/api/stats/#{site.domain}/lbframe-funnels/#{id}"
 
-    assert browser
-           |> get(report_path, %{period: "custom", from: "invalid", to: "2026-03-10"})
-           |> json_response(400)
+    for params <- [
+          %{period: "unsupported"},
+          %{period: ["day"]},
+          %{period: "day", date: "2026-02-30"},
+          %{period: "realtime", date: ["2026-03-10"]},
+          %{period: "day", from: "invalid"},
+          %{period: "custom", from: "invalid", to: "2026-03-10"},
+          %{period: "custom", from: "2026-03-11", to: "2026-03-10"},
+          %{period: "custom", from: "2026-03-10"}
+        ] do
+      assert %{"error" => "Invalid date range."} =
+               browser |> get(report_path, params) |> json_response(400)
+    end
 
     assert %{
              "steps" => [

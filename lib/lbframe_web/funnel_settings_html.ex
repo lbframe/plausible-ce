@@ -14,6 +14,10 @@ defmodule LbframeWeb.FunnelSettingsHTML do
         first.
       </p>
 
+      <p :if={@goals != []} class="text-sm text-gray-500 dark:text-gray-400">
+        Editing a goal updates every funnel that uses it.
+      </p>
+
       <div :if={@goals != []} class="rounded-md bg-white p-5 dark:bg-gray-900">
         <h4 class="mb-4 text-lg font-semibold">New funnel</h4>
         <.funnel_form

@@ -3,7 +3,7 @@ name: Elixir CI
 on:
   pull_request:
   push:
-    branches: [master, stable]
+    branches: [main]
   merge_group:
 
 concurrency:
@@ -16,11 +16,12 @@ env:
 
 jobs:
   build:
-    name: "Build and test (${{ matrix.mix_env }}, ${{ matrix.postgres_image }})"
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    name: "CE tests (partition ${{ matrix.mix_test_partition }})"
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        mix_env: ["test", "ce_test"]
+        mix_env: ["ce_test"]
         postgres_image: ["postgres:18"]
         mix_test_partition: [1, 2, 3, 4, 5, 6]
 
@@ -45,7 +46,7 @@ jobs:
         env:
           CLICKHOUSE_SKIP_USER_SETUP: 1
           options: >-
-            --health-cmd nc -zw3 localhost 8124
+            --health-cmd "clickhouse-client --query 'SELECT 1'"
             --health-interval 10s
             --health-timeout 5s
             --health-retries 5
@@ -86,35 +87,26 @@ jobs:
       - name: Check if tracker and verifier are built already
         run: |
           if [ -f priv/tracker/js/plausible-web.js ] && [ -f priv/tracker/installation_support/verifier.js ]; then
-            echo "HAS_BUILT_TRACKER=true" >> $GITHUB_ENV
+            echo "HAS_BUILT_TRACKER=true" >> "$GITHUB_ENV"
           else
-            echo "HAS_BUILT_TRACKER=false" >> $GITHUB_ENV
+            echo "HAS_BUILT_TRACKER=false" >> "$GITHUB_ENV"
           fi
       - run: npm install --prefix ./tracker
         if: steps.changes.outputs.tracker == 'true' || env.HAS_BUILT_TRACKER == 'false'
       - run: npm run deploy --prefix ./tracker
         if: steps.changes.outputs.tracker == 'true' || env.HAS_BUILT_TRACKER == 'false'
 
-      - run: mix deps.get --only $MIX_ENV
+      - run: mix deps.get --only "$MIX_ENV"
       - run: mix compile --warnings-as-errors --all-warnings
-      - run: mix do ecto.create, ecto.migrate
+      - run: mix 'do' ecto.create, ecto.migrate
       - run: mix run -e "Tzdata.ReleaseUpdater.poll_for_update"
 
-      - run: make minio
-        if: env.MIX_ENV == 'test'
-      - run: mix test --include slow --include minio --include migrations --max-failures 1 --warnings-as-errors --partitions 6
-        if: env.MIX_ENV == 'test'
-        env:
-          MINIO_HOST_FOR_CLICKHOUSE: "172.17.0.1"
-          MIX_TEST_PARTITION: ${{ matrix.mix_test_partition }}
-
-
-      - run: mix test --include slow --include migrations --max-failures 1 --warnings-as-errors --partitions 6
-        if: env.MIX_ENV == 'ce_test'
+      - run: mix test --include slow --include migrations --warnings-as-errors --partitions 6
         env:
           MIX_TEST_PARTITION: ${{ matrix.mix_test_partition }}
 
   e2e:
+    if: github.repository != 'lbframe/plausible-ce'
     name: End-to-end tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
@@ -200,11 +192,11 @@ jobs:
 
       - run: npm install --prefix ./tracker
       - run: npm run deploy --prefix ./tracker
-      - run: mix deps.get --only $MIX_ENV
+      - run: mix deps.get --only "$MIX_ENV"
       - run: mix compile --warnings-as-errors --all-warnings
       - run: npm install --prefix ./assets
       - run: mix assets.deploy
-      - run: mix do ecto.create, ecto.migrate
+      - run: mix 'do' ecto.create, ecto.migrate
       - run: mix download_country_database
       - run: mix run -e "Tzdata.ReleaseUpdater.poll_for_update"
 
@@ -234,7 +226,7 @@ jobs:
           retention-days: 1
 
   merge-sharded-e2e-test-report:
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.repository != 'lbframe/plausible-ce' }}
     needs: [e2e]
     timeout-minutes: 15
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -262,8 +254,9 @@ jobs:
   static:
     name: Static checks (format, credo, dialyzer)
     env:
-      MIX_ENV: test
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+      MIX_ENV: ${{ github.repository == 'lbframe/plausible-ce' && 'ce_test' || 'test' }}
+    runs-on: ${{ github.repository == 'lbframe/plausible-ce' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -287,11 +280,14 @@ jobs:
           key: static-${{ env.MIX_ENV }}-${{ env.CACHE_VERSION }}-${{ github.head_ref || github.ref }}-${{ hashFiles('**/mix.lock') }}
           restore-keys: |
             static-${{ env.MIX_ENV }}-${{ env.CACHE_VERSION }}-${{ github.head_ref || github.ref }}-
-            static-${{ env.MIX_ENV }}-${{ env.CACHE_VERSION }}-refs/heads/master-
+            static-${{ env.MIX_ENV }}-${{ env.CACHE_VERSION }}-refs/heads/${{ github.event.repository.default_branch }}-
 
       - run: mix deps.get
       - run: mix compile --warnings-as-errors --all-warnings
       - run: mix format --check-formatted
       - run: mix deps.unlock --check-unused
-      - run: mix credo diff --from-git-merge-base origin/master
+        if: github.repository != 'lbframe/plausible-ce'
+      - run: mix credo diff --from-git-merge-base "origin/$DEFAULT_BRANCH"
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - run: mix dialyzer

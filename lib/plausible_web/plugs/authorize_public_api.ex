@@ -135,6 +135,10 @@ defmodule PlausibleWeb.Plugs.AuthorizePublicAPI do
     end
   end
 
+  defp verify_by_scope(%{assigns: %{api_context: :lbframe_sites}} = conn, api_key, scope) do
+    with :ok <- check_scope(api_key, scope), do: {:ok, conn}
+  end
+
   defp verify_by_scope(conn, api_key, "sites:" <> scope_suffix = scope) do
     feature =
       case scope_suffix do

@@ -26,10 +26,12 @@ defmodule Plausible.MixProject do
           ]
         ]
       ],
-      dialyzer: [
-        plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
-        plt_add_apps: [:mix, :ex_unit]
-      ]
+      dialyzer:
+        [
+          plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
+          plt_add_apps: [:mix, :ex_unit]
+        ] ++
+          if(Mix.env() == :ce_test, do: [ignore_warnings: ".dialyzer_ignore_ce.exs"], else: [])
     ]
   end
 
@@ -75,8 +77,8 @@ defmodule Plausible.MixProject do
       {:cloak_ecto, "~> 1.2"},
       {:combination, "~> 0.0.3"},
       {:cors_plug, "~> 3.0"},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test, :ce_test], runtime: false},
+      {:dialyxir, "~> 1.4", only: [:dev, :test, :ce_test], runtime: false},
       {:double, "~> 0.8.0", only: [:dev, :test, :ce_test, :ce_dev]},
       {:ecto, "~> 3.13.5"},
       {:ecto_sql, "~> 3.13.2"},

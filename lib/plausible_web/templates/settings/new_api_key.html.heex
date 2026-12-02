@@ -5,9 +5,14 @@
     <.form :let={f} for={@changeset} action={Routes.settings_path(@conn, :api_keys)}>
       <.input type="text" field={f[:name]} label="Name" placeholder="Development" />
 
-      <input :if={ce?()} type="hidden" name={f[:type].name} value={f[:type].value} />
+      <input
+        :if={ce?() && !@sites_api_enabled?}
+        type="hidden"
+        name={f[:type].name}
+        value="stats_api"
+      />
 
-      <div :if={ee?()} class="mt-4 flex flex-col gap-y-2">
+      <div :if={ee?() || @sites_api_enabled?} class="mt-4 flex flex-col gap-y-2">
         <div>
           <.label>Type</.label>
         </div>

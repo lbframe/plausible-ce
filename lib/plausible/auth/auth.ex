@@ -220,11 +220,23 @@ defmodule Plausible.Auth do
   @spec create_sites_api_key(Auth.User.t(), Teams.Team.t(), String.t(), String.t()) ::
           {:ok, Auth.ApiKey.t()} | {:error, Ecto.Changeset.t() | :upgrade_required}
   def create_sites_api_key(user, team, name, key) do
+    on_ee do
+      persist_sites_api_key(user, team, name, key)
+    else
+      Lbframe.SitesAPI.create_key(user, team, name, key, &persist_sites_api_key/4)
+    end
+  end
+
+  defp persist_sites_api_key(user, team, name, key) do
     params = %{name: name, user_id: user.id, key: key, scopes: ["sites:provision:*"]}
     changeset = Auth.ApiKey.changeset(%Auth.ApiKey{}, team, params)
 
-    with :ok <- Billing.Feature.StatsAPI.check_availability(team),
-         :ok <- Billing.Feature.SitesAPI.check_availability(team) do
+    on_ee do
+      with :ok <- Billing.Feature.StatsAPI.check_availability(team),
+           :ok <- Billing.Feature.SitesAPI.check_availability(team) do
+        Repo.insert(changeset)
+      end
+    else
       Repo.insert(changeset)
     end
   end

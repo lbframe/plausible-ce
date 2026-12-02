@@ -123,7 +123,7 @@ defmodule PlausibleWeb.StatsController do
       Plausible.Goals.list_revenue_goals(site)
     end
   else
-    defp list_funnels(_site), do: []
+    defp list_funnels(site), do: Lbframe.Funnels.summaries(site)
     defp list_revenue_goals(_site), do: []
   end
 
@@ -449,7 +449,11 @@ defmodule PlausibleWeb.StatsController do
           site_role: site_role,
           has_goals: Sites.has_goals?(shared_link.site),
           revenue_goals: list_revenue_goals(shared_link.site),
-          funnels: list_funnels(shared_link.site),
+          funnels:
+            if(ce?() and not is_nil(limited_to_segment_id),
+              do: [],
+              else: list_funnels(shared_link.site)
+            ),
           has_props: Plausible.Props.configured?(shared_link.site),
           stats_start_date: stats_start_date,
           native_stats_start_date: NaiveDateTime.to_date(shared_link.site.native_stats_start_at),

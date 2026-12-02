@@ -6,6 +6,18 @@ defmodule PlausibleWeb.LayoutView do
   alias PlausibleWeb.Components.Billing.Notice
   alias PlausibleWeb.Components.Layout
 
+  def source_url do
+    repository = "https://github.com/lbframe/plausible-ce"
+
+    case System.get_env("BUILD_REF") do
+      ref when ref not in [nil, ""] ->
+        repository <> "/tree/" <> URI.encode(ref, &URI.char_unreserved?/1)
+
+      _ ->
+        repository
+    end
+  end
+
   def plausible_url do
     PlausibleWeb.Endpoint.url()
   end
@@ -63,10 +75,8 @@ defmodule PlausibleWeb.LayoutView do
         %{key: "Visibility", value: "visibility", icon: :eye}
       end,
       %{key: "Goals", value: "goals", icon: :check_circle},
-      on_ee do
-        if regular_site? do
-          %{key: "Funnels", value: "funnels", icon: :funnel}
-        end
+      if regular_site? do
+        %{key: "Funnels", value: "funnels", icon: :funnel}
       end,
       %{key: "Custom properties", value: "properties", icon: :document_text},
       if regular_site? do

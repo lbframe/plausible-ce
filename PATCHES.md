@@ -6,7 +6,6 @@ The independent implementation lives under `lib/lbframe/`,
 | Core file | Integration point |
 | --- | --- |
 | `lib/plausible/auth/auth.ex` | Bind Sites API keys to an eligible CE team while preserving core key storage and hashing. |
-| `lib/plausible/billing/feature.ex` | Enable the existing Sites API feature in CE. |
 | `lib/plausible_web/controllers/settings_controller.ex` | Apply the CE team-role check to Sites API key settings. |
 | `lib/plausible_web/controllers/stats_controller.ex` | Mount the site's CE funnel definitions in the dashboard data. |
 | `lib/plausible_web/plugs/authorize_public_api.ex` | Share core Bearer authentication, scope checks and rate limiting with the independent Sites API. |
@@ -24,6 +23,9 @@ The independent implementation lives under `lib/lbframe/`,
 | `.github/workflows/node.yml` | Run frontend checks on GitHub-hosted runners for the fork. |
 | `.github/workflows/codespell.yml` | Run spelling checks on source directories present in the fork. |
 | `.github/workflows/migrations-validation.yml` | Use the release smoke test for the fork's additive migration. |
+| `config/.env.test` | Restore synthetic OAuth fixture inputs used by the core Google API tests. |
+| `test/plausible_web/controllers/site_controller_test.exs` | Expect the CE Funnels settings link. |
+| `test/plausible_web/controllers/stats_controller_test.exs` | Normalize checkout line endings in expected export fixtures. |
 
 ## Operations
 

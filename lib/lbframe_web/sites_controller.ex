@@ -34,10 +34,20 @@ defmodule LbframeWeb.SitesController do
   def show(conn, params), do: site_action(conn, params, &SitesAPI.get_site/1)
 
   def create(conn, params) do
-    respond(conn, SitesAPI.create_site(conn.assigns.current_user, conn.assigns.api_team, params))
+    result = SitesAPI.create_site(conn.assigns.current_user, conn.assigns.api_team, params)
+    respond(conn, SitesAPI.cache_provisioned_site(result))
   end
 
-  def update(conn, params), do: site_action(conn, params, &SitesAPI.update_site(&1, params))
+  def update(conn, params) do
+    result =
+      SitesAPI.with_site(
+        conn.assigns.api_team,
+        params["site_id"],
+        &SitesAPI.update_site(&1, params)
+      )
+
+    respond(conn, SitesAPI.cache_provisioned_site(result))
+  end
 
   def delete(conn, params) do
     site_action(conn, params, fn site ->

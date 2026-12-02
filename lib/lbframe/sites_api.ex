@@ -210,6 +210,21 @@ defmodule Lbframe.SitesAPI do
     end
   end
 
+  # The ingestion gate reads from the site cache. Publish only after commit so
+  # an API client can send events immediately after provisioning a domain.
+  def cache_provisioned_site({:ok, %{domain: domain}} = result) do
+    if Plausible.Cache.enabled?() do
+      case Site.Cache.get_from_source(domain) do
+        %Site{} = site -> Site.Cache.put(domain, site)
+        nil -> :ok
+      end
+    end
+
+    result
+  end
+
+  def cache_provisioned_site(error), do: error
+
   def summary(site), do: Map.take(site, [:domain, :timezone])
 
   defp details(site, tracker) do

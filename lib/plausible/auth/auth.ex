@@ -231,8 +231,12 @@ defmodule Plausible.Auth do
     params = %{name: name, user_id: user.id, key: key, scopes: ["sites:provision:*"]}
     changeset = Auth.ApiKey.changeset(%Auth.ApiKey{}, team, params)
 
-    with :ok <- on_ee(do: Billing.Feature.StatsAPI.check_availability(team), else: :ok),
-         :ok <- Billing.Feature.SitesAPI.check_availability(team) do
+    on_ee do
+      with :ok <- Billing.Feature.StatsAPI.check_availability(team),
+           :ok <- Billing.Feature.SitesAPI.check_availability(team) do
+        Repo.insert(changeset)
+      end
+    else
       Repo.insert(changeset)
     end
   end

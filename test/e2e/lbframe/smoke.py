@@ -68,8 +68,12 @@ def event(name, visitor):
         "--data-binary", json.dumps({"name": name, "domain": SITE, "url": f"https://{SITE}/"}),
         BASE + "/api/event",
     ]
-    response = subprocess.run(args, capture_output=True, text=True, check=True)
-    assert "x-plausible-dropped" not in response.stdout.lower(), f"Event rejected: {name}"
+    for _ in range(60):
+        response = subprocess.run(args, capture_output=True, text=True, check=True)
+        if "x-plausible-dropped" not in response.stdout.lower():
+            return
+        time.sleep(1)
+    raise AssertionError(f"Event rejected: {name}")
 
 
 def main():

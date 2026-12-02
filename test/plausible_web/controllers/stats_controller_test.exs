@@ -1047,9 +1047,9 @@ defmodule PlausibleWeb.StatsControllerTest do
   defp assert_csv_by_fixture({file, downloaded}, folder) do
     file = Path.expand(file, folder)
 
-    {:ok, content} = File.read(file)
+    expected = file |> File.read!() |> String.replace(~r/(?<!\r)\n/, "\r\n")
     msg = "CSV file comparison failed (#{file})"
-    assert downloaded == content, message: msg, left: downloaded, right: content
+    assert downloaded == expected, message: msg, left: downloaded, right: expected
   end
 
   defp populate_exported_stats(site) do
